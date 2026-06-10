@@ -1,0 +1,19 @@
+{
+  "profile": "standard",
+  "seeds": [
+    42,
+    123,
+    456,
+    789,
+    1011
+  ],
+  "folds": 5,
+  "max_epochs": 60,
+  "patience": 10,
+  "xgb_estimators": 300,
+  "ablation_seeds": [
+    42
+  ],
+  "ablation_folds": 3,
+  "ablation_epochs": 25
+}
