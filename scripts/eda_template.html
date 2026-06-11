@@ -1,0 +1,1457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bank Customer Churn — Exploratory Data Analysis</title>
+<script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1"
+        integrity="sha384-jb8JQMbMoBUzgWatfe6COACi2ljcDdZQ2OxczGA3bGNeWe+6DChMTBJemed7ZnvJ"
+        crossorigin="anonymous" onerror="window.__chartjsFailed=true"></script>
+<style>
+:root{
+  --bg:#f4f6f9; --card:#ffffff; --ink:#1e293b; --muted:#64748b; --faint:#94a3b8;
+  --line:#e2e8f0; --navy:#16213e; --navy2:#1f2b52;
+  --stay:#4c72b0; --churn:#c44e52; --churn-soft:#f5e0e1;
+  --accent:#3b5bdb; --good:#2f9e6e; --warn:#b7791f;
+  --radius:10px; --gap:16px;
+  --shadow:0 1px 2px rgba(15,23,42,.06),0 1px 3px rgba(15,23,42,.08);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',sans-serif;
+  background:var(--bg);color:var(--ink);line-height:1.5;font-size:14.5px}
+h2{font-size:21px;margin-bottom:4px}
+h3{font-size:14px;font-weight:600}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+
+/* ---------- hero ---------- */
+.hero{background:linear-gradient(135deg,var(--navy) 0%,var(--navy2) 60%,#2a3766 100%);
+  color:#fff;padding:42px 24px 34px}
+.hero-inner{max-width:1240px;margin:0 auto}
+.hero h1{font-size:30px;font-weight:700;letter-spacing:-.3px}
+.hero .sub{color:#c3cbe4;margin-top:6px;max-width:880px}
+.hero .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.hero .chip-meta{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);
+  padding:4px 12px;border-radius:999px;font-size:12.5px;color:#e4e9f7}
+
+/* ---------- nav ---------- */
+#topnav{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.92);
+  backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+#topnav .nav-inner{max-width:1240px;margin:0 auto;display:flex;align-items:center;
+  gap:2px;padding:0 16px;overflow-x:auto;scrollbar-width:none}
+#topnav .brand{font-weight:700;font-size:13px;color:var(--navy);margin-right:10px;white-space:nowrap}
+#topnav a{color:var(--muted);font-size:12.5px;font-weight:500;padding:11px 9px;
+  white-space:nowrap;border-bottom:2px solid transparent}
+#topnav a:hover{color:var(--ink);text-decoration:none}
+#topnav a.active{color:var(--accent);border-bottom-color:var(--accent)}
+
+/* ---------- filter bar ---------- */
+#filterbar{position:sticky;top:40px;z-index:49;background:#fff;border-bottom:1px solid var(--line);
+  box-shadow:0 2px 8px rgba(15,23,42,.05)}
+.fb-inner{max-width:1240px;margin:0 auto;padding:9px 16px;display:flex;flex-wrap:wrap;
+  gap:10px 18px;align-items:flex-end}
+.fgroup{display:flex;flex-direction:column;gap:3px}
+.fgroup .flabel{font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:var(--faint);font-weight:600}
+.chiprow{display:flex;gap:4px}
+.chip{border:1px solid var(--line);background:#f8fafc;color:var(--muted);font-size:12px;
+  padding:3px 10px;border-radius:999px;cursor:pointer;font-weight:500;transition:all .12s}
+.chip:hover{border-color:var(--faint)}
+.chip[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff}
+.seg{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg button{border:0;background:#f8fafc;color:var(--muted);font-size:12px;padding:4px 11px;
+  cursor:pointer;font-weight:500}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--navy);color:#fff}
+.dualrange{position:relative;width:150px;height:26px}
+.dualrange::before{content:"";position:absolute;left:0;right:0;top:11px;height:4px;
+  background:var(--line);border-radius:2px}
+.dualrange input[type=range]{position:absolute;left:0;top:0;width:100%;height:26px;margin:0;
+  -webkit-appearance:none;appearance:none;background:none;pointer-events:none}
+.dualrange input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;
+  width:15px;height:15px;border-radius:50%;background:var(--navy);border:2px solid #fff;
+  box-shadow:0 0 0 1px var(--faint);cursor:pointer;pointer-events:auto;margin-top:0}
+.dualrange input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;
+  background:var(--navy);border:2px solid #fff;box-shadow:0 0 0 1px var(--faint);
+  cursor:pointer;pointer-events:auto}
+.agevals{font-size:11.5px;color:var(--ink);font-weight:600}
+#btn-reset{border:1px solid var(--line);background:#fff;color:var(--muted);font-size:12px;
+  padding:5px 13px;border-radius:7px;cursor:pointer;font-weight:600}
+#btn-reset:hover{color:var(--churn);border-color:var(--churn)}
+#n-indicator{margin-left:auto;font-size:12.5px;color:var(--muted);align-self:center;white-space:nowrap}
+#n-indicator b{color:var(--ink)}
+#n-indicator.zero b{color:var(--churn)}
+#empty-banner{display:none;background:#fdf1f1;border-top:1px solid #f3d0d2;color:#9b3a40;
+  font-size:13px;padding:7px 16px;text-align:center}
+#empty-banner.show{display:block}
+#nochart-banner{display:none;background:#fff8e6;border-top:1px solid #f1e0b0;color:#7c5c10;
+  font-size:13px;padding:7px 16px;text-align:center}
+body.no-charts #nochart-banner{display:block}
+
+/* ---------- layout ---------- */
+main{max-width:1240px;margin:0 auto;padding:26px 16px 10px}
+section{margin-bottom:34px;scroll-margin-top:108px}
+.sec-head{margin-bottom:14px}
+.sec-head p{color:var(--muted);max-width:920px;margin-top:3px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  padding:18px 20px;box-shadow:var(--shadow)}
+.static-cap{font-size:11px;color:var(--faint);margin-top:8px}
+.static-cap::before{content:"◦ "}
+.grid{display:grid;gap:var(--gap)}
+.dyn.stale{opacity:.35;pointer-events:none}
+
+/* KPI */
+.kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:var(--gap)}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  padding:15px 18px;box-shadow:var(--shadow)}
+.kpi .klabel{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;font-weight:600}
+.kpi .kvalue{font-size:26px;font-weight:700;margin-top:2px;letter-spacing:-.4px}
+.kpi .ksub{font-size:12px;color:var(--faint);margin-top:1px}
+.kpi.accent .kvalue{color:var(--churn)}
+
+/* findings */
+.findings-grid{grid-template-columns:repeat(auto-fit,minmax(270px,1fr))}
+.finding{position:relative;background:var(--card);border:1px solid var(--line);
+  border-radius:var(--radius);padding:16px 18px 14px;box-shadow:var(--shadow);
+  display:flex;flex-direction:column}
+.finding .fnum{position:absolute;top:12px;right:14px;font-size:11px;color:var(--faint);font-weight:700}
+.finding .fbig{font-size:27px;font-weight:800;color:var(--churn);letter-spacing:-.5px}
+.finding .ftitle{font-weight:650;margin:3px 0 5px;font-size:13.5px}
+.finding .fbody{font-size:12.5px;color:var(--muted);flex:1}
+.finding a{font-size:11.5px;margin-top:9px;font-weight:600}
+
+/* tables */
+table.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.tbl thead th{text-align:left;padding:7px 9px;border-bottom:2px solid var(--line);
+  color:var(--muted);font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;
+  white-space:nowrap;user-select:none}
+.tbl thead th.sortable{cursor:pointer}
+.tbl thead th.sortable:hover{color:var(--ink)}
+.tbl tbody td{padding:6px 9px;border-bottom:1px solid #f1f5f9;vertical-align:middle}
+.tbl tbody tr:hover{background:#f8fafc}
+.tbl td.num{text-align:right;font-variant-numeric:tabular-nums}
+.role-chip{display:inline-block;font-size:9.5px;font-weight:700;text-transform:uppercase;
+  letter-spacing:.4px;padding:1px 7px;border-radius:999px;margin-left:7px;vertical-align:1px}
+.role-feature{background:#e8efff;color:#3556c4}
+.role-target{background:var(--churn-soft);color:#a23b42}
+.role-identifier{background:#eef1f5;color:var(--faint)}
+.spark{display:flex;align-items:flex-end;gap:1px;height:30px;width:130px}
+.spark i{flex:1;background:#a8bcd9;border-radius:1px 1px 0 0;min-height:1px}
+.spark i.zb{background:var(--faint)}
+.lvlbars{display:flex;flex-direction:column;gap:2px;width:150px}
+.lvlbar{display:flex;align-items:center;gap:5px;font-size:10.5px;color:var(--muted)}
+.lvlbar i{height:7px;background:#a8bcd9;border-radius:2px;display:block}
+.lvlbar span{white-space:nowrap}
+
+/* quality callouts */
+.callouts{grid-template-columns:repeat(auto-fit,minmax(260px,1fr));margin-top:var(--gap)}
+.callout{border-left:3px solid var(--warn);background:#fffbf2;border-radius:8px;
+  padding:12px 15px;font-size:12.5px}
+.callout.ok{border-left-color:var(--good);background:#f2faf6}
+.callout b{display:block;margin-bottom:2px;font-size:12.5px}
+.callout{color:#57534e}
+
+/* chart boxes */
+.chart-box{position:relative;height:280px}
+.chart-box.tall{height:320px}
+.chart-box.short{height:210px}
+.chart-fallback{display:none;position:absolute;inset:0;align-items:center;justify-content:center;
+  color:var(--faint);font-size:12.5px;text-align:center;padding:20px;background:#f8fafc;border-radius:8px}
+body.no-charts .chart-fallback{display:flex}
+body.no-charts canvas{display:none!important}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.controls label{font-size:12px;color:var(--muted);font-weight:600}
+.controls select{font-size:12.5px;padding:4px 8px;border:1px solid var(--line);border-radius:6px;
+  background:#fff;color:var(--ink)}
+.two-col{grid-template-columns:1.6fr 1fr}
+.three-col{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.drv-grid{grid-template-columns:repeat(auto-fit,minmax(265px,1fr))}
+.drv-box .chart-box{height:185px}
+.drv-box h3{margin-bottom:6px;color:var(--muted);font-size:12.5px}
+.drv-box h3 b{color:var(--ink)}
+
+/* heatmaps */
+.hm-wrap{overflow-x:auto;padding-bottom:4px}
+.hm{display:grid;gap:2px;font-size:11px}
+.hm .hm-corner{}
+.hm .hm-collab,.hm .hm-rowlab{display:flex;align-items:center;justify-content:center;
+  color:var(--muted);font-weight:600;font-size:10.5px;padding:2px 6px;text-align:center}
+.hm .hm-rowlab{justify-content:flex-end;white-space:nowrap}
+.hm-cell{border-radius:4px;padding:5px 4px;text-align:center;cursor:default;min-width:46px;
+  line-height:1.25}
+.hm-cell .v{font-weight:700;font-size:11.5px;display:block}
+.hm-cell .s{font-size:9px;opacity:.75;display:block}
+.hm-cell.lown{background-image:repeating-linear-gradient(45deg,transparent 0 4px,rgba(120,113,108,.12) 4px 6px)}
+#hm-tip{position:fixed;display:none;z-index:99;background:var(--navy);color:#fff;
+  padding:7px 11px;border-radius:7px;font-size:11.5px;pointer-events:none;max-width:260px;
+  box-shadow:0 4px 14px rgba(0,0,0,.25);line-height:1.45}
+.legend-note{font-size:11px;color:var(--faint);margin-top:8px}
+
+/* toggle buttons */
+.toggle{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.toggle button{border:0;background:#fff;color:var(--muted);font-size:12px;padding:4px 12px;
+  cursor:pointer;font-weight:600}
+.toggle button+button{border-left:1px solid var(--line)}
+.toggle button[aria-pressed="true"]{background:var(--accent);color:#fff}
+
+/* segment */
+.seg-cards{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.pager{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:12.5px;color:var(--muted)}
+.pager button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:3px 11px;
+  cursor:pointer;color:var(--ink);font-size:12px}
+.pager button:disabled{opacity:.4;cursor:default}
+.tbl .pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:10.5px;font-weight:700}
+.pill.churn{background:var(--churn-soft);color:#a23b42}
+.pill.stay{background:#e6edf7;color:#33598f}
+#seg-desc{font-size:12.5px;color:var(--muted);margin-bottom:12px}
+#seg-desc b{color:var(--ink)}
+#sample-table{font-size:11.5px}
+#sample-table thead th,#sample-table tbody td{padding:5px 6px}
+
+/* stats panel */
+.statlist{font-size:12.5px}
+.statlist .row{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #f1f5f9}
+.statlist .row span:first-child{color:var(--muted)}
+.statlist .row span:last-child{font-weight:600;font-variant-numeric:tabular-nums}
+
+footer{border-top:1px solid var(--line);background:#fff;margin-top:14px}
+.foot-inner{max-width:1240px;margin:0 auto;padding:20px 16px 26px;font-size:12px;color:var(--muted)}
+.foot-inner .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
+.foot-inner h4{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--faint);margin-bottom:6px}
+.foot-inner code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;
+  background:#f1f5f9;padding:1px 5px;border-radius:4px;word-break:break-all}
+
+@media (max-width:760px){
+  .two-col{grid-template-columns:1fr}
+  #filterbar{position:static}
+  .hero h1{font-size:24px}
+}
+@media print{
+  #topnav,#filterbar,.pager,.controls{display:none!important}
+  body{background:#fff}
+  section{break-inside:avoid}
+  .card,.kpi,.finding{box-shadow:none}
+}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="hero-inner">
+    <h1>Bank Customer Churn — Exploratory Data Analysis</h1>
+    <div class="sub">Interactive profile of <b>Churn_Modelling.csv</b> — 10,000 retail-bank
+      customers across France, Germany and Spain, with a binary churn target (<i>Exited</i>).
+      This is the dataset behind the FT-Transformer / stacking-ensemble churn paper reproduced in
+      this repository. Use the filter bar to slice every live chart by segment.</div>
+    <div class="chips" id="hero-chips"></div>
+  </div>
+</header>
+
+<nav id="topnav"><div class="nav-inner">
+  <span class="brand">CHURN EDA</span>
+  <a href="#overview">Overview</a>
+  <a href="#findings">Findings</a>
+  <a href="#dictionary">Data dictionary</a>
+  <a href="#target">Target</a>
+  <a href="#univariate">Distributions</a>
+  <a href="#drivers">Churn drivers</a>
+  <a href="#correlations">Correlations</a>
+  <a href="#interactions">Interactions</a>
+  <a href="#segment">Segment explorer</a>
+  <a href="#model">EDA ↔ model</a>
+</div></nav>
+
+<div id="filterbar">
+  <div class="fb-inner">
+    <div class="fgroup"><span class="flabel">Geography</span>
+      <div class="chiprow" id="f-geo"></div></div>
+    <div class="fgroup"><span class="flabel">Gender</span>
+      <div class="chiprow" id="f-gender"></div></div>
+    <div class="fgroup"><span class="flabel">Products</span>
+      <div class="chiprow" id="f-products"></div></div>
+    <div class="fgroup"><span class="flabel">Member</span>
+      <div class="chiprow" id="f-active"></div></div>
+    <div class="fgroup"><span class="flabel">Credit card</span>
+      <div class="chiprow" id="f-card"></div></div>
+    <div class="fgroup"><span class="flabel">Balance</span>
+      <div class="seg" id="f-balance">
+        <button data-v="all" aria-pressed="true">All</button>
+        <button data-v="zero" aria-pressed="false">Zero</button>
+        <button data-v="positive" aria-pressed="false">&gt; 0</button>
+      </div></div>
+    <div class="fgroup"><span class="flabel">Age <span class="agevals" id="age-label">18–92</span></span>
+      <div class="dualrange">
+        <input type="range" id="age-min" min="18" max="92" value="18" step="1" aria-label="Minimum age">
+        <input type="range" id="age-max" min="18" max="92" value="92" step="1" aria-label="Maximum age">
+      </div></div>
+    <div class="fgroup"><span class="flabel">&nbsp;</span>
+      <button id="btn-reset">Reset</button></div>
+    <div id="n-indicator"></div>
+  </div>
+  <div id="empty-banner">No customers match the current filters — relax a filter or hit Reset.</div>
+  <div id="nochart-banner">Chart.js could not be loaded (offline?). Canvas charts are disabled —
+    all KPIs, tables, heatmaps and filters below remain fully functional.</div>
+</div>
+
+<main>
+
+<!-- 1 ▸ OVERVIEW -->
+<section id="overview">
+  <div class="sec-head"><h2>Overview</h2>
+    <p>Headline numbers respond to the filter bar above. The dataset itself is clean:
+       no missing cells, no duplicate rows, and identifiers that carry no signal.</p></div>
+  <div class="kpi-row dyn">
+    <div class="kpi"><div class="klabel">Customers in view</div>
+      <div class="kvalue" id="kpi-n">–</div><div class="ksub" id="kpi-n-sub"></div></div>
+    <div class="kpi accent"><div class="klabel">Churn rate</div>
+      <div class="kvalue" id="kpi-rate">–</div><div class="ksub" id="kpi-rate-sub"></div></div>
+    <div class="kpi"><div class="klabel">Churned customers</div>
+      <div class="kvalue" id="kpi-churned">–</div><div class="ksub" id="kpi-churned-sub"></div></div>
+    <div class="kpi"><div class="klabel">Data quality</div>
+      <div class="kvalue" id="kpi-quality">✓</div><div class="ksub" id="kpi-quality-sub"></div></div>
+  </div>
+</section>
+
+<!-- 2 ▸ FINDINGS -->
+<section id="findings">
+  <div class="sec-head"><h2>Key findings</h2>
+    <p>What a model — or a retention team — should know about this dataset before touching it.
+       Computed from the full 10,000 customers at build time.</p></div>
+  <div class="grid findings-grid" id="findings-grid"></div>
+</section>
+
+<!-- 3 ▸ DICTIONARY -->
+<section id="dictionary">
+  <div class="sec-head"><h2>Data dictionary &amp; quality</h2>
+    <p>All 14 source columns, their distributions, and the quirks that matter.</p></div>
+  <div class="card" style="overflow-x:auto">
+    <table class="tbl" id="dict-table"></table>
+    <div class="static-cap">Full dataset (n = 10,000) — not affected by filters.</div>
+  </div>
+  <div class="grid callouts" id="quality-callouts"></div>
+</section>
+
+<!-- 4 ▸ TARGET -->
+<section id="target">
+  <div class="sec-head"><h2>Target distribution</h2>
+    <p><i>Exited</i> = 1 means the customer left the bank. Class balance shifts as you filter.</p></div>
+  <div class="grid two-col">
+    <div class="card dyn"><h3>Stayed vs churned (current filter)</h3>
+      <div class="chart-box short"><canvas id="ch-target"></canvas>
+        <div class="chart-fallback">Doughnut unavailable without Chart.js</div></div></div>
+    <div class="card dyn"><h3>Class balance</h3><div class="statlist" id="target-stats"></div></div>
+  </div>
+</section>
+
+<!-- 5 ▸ UNIVARIATE -->
+<section id="univariate">
+  <div class="sec-head"><h2>Distributions</h2>
+    <p>Every feature, split by churn outcome. Switch to <b>churn-rate</b> mode to see risk
+       per bin instead of volume.</p></div>
+  <div class="grid two-col">
+    <div class="card dyn">
+      <div class="controls">
+        <label for="uni-feature">Feature</label>
+        <select id="uni-feature"></select>
+        <div class="toggle" id="uni-mode">
+          <button data-v="count" aria-pressed="true">Counts</button>
+          <button data-v="rate" aria-pressed="false">Churn rate</button>
+        </div>
+      </div>
+      <div class="chart-box tall"><canvas id="ch-univar"></canvas>
+        <div class="chart-fallback">Histogram unavailable without Chart.js</div></div>
+    </div>
+    <div class="card dyn"><h3 id="uni-stats-title">Summary</h3>
+      <div class="statlist" id="uni-stats"></div></div>
+  </div>
+</section>
+
+<!-- 6 ▸ DRIVERS -->
+<section id="drivers">
+  <div class="sec-head"><h2>Churn drivers</h2>
+    <p>Churn rate per group with 95% Wilson intervals (dark whiskers) against the dashed
+       overall rate of the current selection. Bars recompute as you filter.</p></div>
+  <div class="grid drv-grid" id="drv-grid"></div>
+  <div class="card" style="margin-top:16px;overflow-x:auto">
+    <h3>Association with churn — tests &amp; effect sizes</h3>
+    <table class="tbl" id="assoc-table"></table>
+    <div class="static-cap">Full dataset (n = 10,000) — not affected by filters. Chi-square for
+      categorical/discrete features (Yates correction on 2×2), two-sided Mann-Whitney U for
+      continuous ones. MI = mutual information (nats, estimator-based for continuous features,
+      random_state = 42). Click a column header to sort.</div>
+  </div>
+</section>
+
+<!-- 7 ▸ CORRELATIONS -->
+<section id="correlations">
+  <div class="sec-head"><h2>Correlations</h2>
+    <p>Linear (Pearson) and rank (Spearman) structure across the numeric features and the target.
+       The matrix is nearly diagonal — features are mutually independent except for
+       Balance ↔ NumOfProducts.</p></div>
+  <div class="grid two-col">
+    <div class="card">
+      <div class="controls"><h3 style="margin-right:auto">Correlation matrix</h3>
+        <div class="toggle" id="corr-method">
+          <button data-v="pearson" aria-pressed="true">Pearson</button>
+          <button data-v="spearman" aria-pressed="false">Spearman</button>
+        </div></div>
+      <div class="hm-wrap"><div class="hm" id="hm-corr"></div></div>
+      <div class="static-cap">Full dataset (n = 10,000) — not affected by filters.</div>
+    </div>
+    <div class="card"><h3>Correlation with churn (Exited)</h3>
+      <div class="chart-box tall"><canvas id="ch-corrtarget"></canvas>
+        <div class="chart-fallback">Bar chart unavailable without Chart.js</div></div>
+      <div class="static-cap">Geography and Gender enter as 0/1 indicator columns.
+        Full dataset — not affected by filters.</div></div>
+  </div>
+</section>
+
+<!-- 8 ▸ INTERACTIONS -->
+<section id="interactions">
+  <div class="sec-head"><h2>Interactions</h2>
+    <p>Churn rarely depends on one feature at a time. Cells show churn rate and group size;
+       striped cells have n &lt; 20. All grids respond to the filter bar.</p></div>
+  <div class="grid three-col">
+    <div class="card dyn"><h3>Age band × activity</h3>
+      <div class="hm-wrap"><div class="hm" id="hm-age-active"></div></div>
+      <div class="legend-note">Activity roughly halves churn in every age band.</div></div>
+    <div class="card dyn"><h3>Geography × gender</h3>
+      <div class="hm-wrap"><div class="hm" id="hm-geo-gender"></div></div>
+      <div class="legend-note">German women are the riskiest large segment.</div></div>
+    <div class="card dyn"><h3>Products × geography</h3>
+      <div class="hm-wrap"><div class="hm" id="hm-products-geo"></div></div>
+      <div class="legend-note">The 3–4 product cliff holds in all three countries.</div></div>
+  </div>
+  <div class="grid two-col" style="margin-top:16px">
+    <div class="card dyn">
+      <div class="controls"><h3 style="margin-right:auto">Build your own matrix</h3>
+        <label for="mx-x">Columns</label><select id="mx-x"></select>
+        <label for="mx-y">Rows</label><select id="mx-y"></select></div>
+      <div class="hm-wrap"><div class="hm" id="hm-matrix"></div></div>
+    </div>
+    <div class="card dyn"><h3>Age vs balance, colored by outcome</h3>
+      <div class="chart-box tall"><canvas id="ch-scatter"></canvas>
+        <div class="chart-fallback">Scatter unavailable without Chart.js</div></div>
+      <div class="legend-note" id="scatter-note"></div></div>
+  </div>
+</section>
+
+<!-- 9 ▸ SEGMENT -->
+<section id="segment">
+  <div class="sec-head"><h2>Segment explorer</h2>
+    <p>The filter bar defines a segment; this section compares it to the full book of customers
+       and lets you inspect the underlying rows.</p></div>
+  <div id="seg-desc" class="dyn"></div>
+  <div class="grid seg-cards dyn" style="margin-bottom:16px">
+    <div class="kpi"><div class="klabel">Segment size</div>
+      <div class="kvalue" id="seg-n">–</div><div class="ksub" id="seg-n-sub"></div></div>
+    <div class="kpi accent"><div class="klabel">Segment churn</div>
+      <div class="kvalue" id="seg-rate">–</div><div class="ksub" id="seg-rate-sub"></div></div>
+    <div class="kpi"><div class="klabel">Overall churn</div>
+      <div class="kvalue" id="seg-overall">–</div><div class="ksub">all 10,000 customers</div></div>
+    <div class="kpi"><div class="klabel">Churn lift</div>
+      <div class="kvalue" id="seg-lift">–</div><div class="ksub">segment ÷ overall</div></div>
+  </div>
+  <div class="grid two-col">
+    <div class="card dyn" style="overflow-x:auto"><h3>Sample of matching customers</h3>
+      <table class="tbl" id="sample-table"></table>
+      <div class="pager">
+        <button id="pg-prev">‹ Prev</button>
+        <span id="pg-label"></span>
+        <button id="pg-next">Next ›</button>
+      </div></div>
+    <div class="card dyn"><h3>Segment vs overall churn</h3>
+      <div class="chart-box"><canvas id="ch-segcmp"></canvas>
+        <div class="chart-fallback">Bar chart unavailable without Chart.js</div></div></div>
+  </div>
+</section>
+
+<!-- 10 ▸ MODEL -->
+<section id="model">
+  <div class="sec-head"><h2>EDA ↔ model agreement</h2>
+    <p>The paper reproduction in this repo measured permutation importance on its stacked
+       ensemble. The model leans on exactly the features this EDA flags.</p></div>
+  <div class="card"><h3 id="model-title">Permutation importance</h3>
+    <div class="chart-box"><canvas id="ch-model"></canvas>
+      <div class="chart-fallback">Bar chart unavailable without Chart.js</div></div>
+    <div class="static-cap" id="model-cap"></div></div>
+</section>
+
+</main>
+
+<footer><div class="foot-inner">
+  <div class="cols">
+    <div><h4>Provenance</h4>
+      <div>Source: <code id="ft-source"></code></div>
+      <div style="margin-top:4px">SHA-256: <code id="ft-sha"></code></div>
+      <div style="margin-top:4px">Built: <span id="ft-built"></span> · 10,000 rows · Chart.js <span id="ft-cjs"></span></div></div>
+    <div><h4>Methodology</h4>
+      <div>Confidence intervals are 95% Wilson score intervals. Significance tests and
+        correlations are computed once on the full dataset at build time; everything else
+        recomputes in the browser as you filter. Histogram bins are fixed so shapes stay
+        comparable across filters.</div></div>
+    <div><h4>Reproduce</h4>
+      <div>Regenerate this page with <code>python3 scripts/build_eda_site.py</code>.
+        The page is a single self-contained file — share it freely; only the Chart.js
+        CDN tag leaves your machine.</div></div>
+  </div>
+</div></footer>
+
+<div id="hm-tip"></div>
+
+<script type="application/json" id="eda-payload">__EDA_PAYLOAD_JSON__</script>
+<script>
+'use strict';
+/* ============================== 0 · BOOT DATA ============================== */
+const EDA  = JSON.parse(document.getElementById('eda-payload').textContent);
+const META = EDA.meta, S = EDA.stats, NROW = EDA.data.n;
+const GEO_LV = EDA.data.enums.Geography, GEN_LV = EDA.data.enums.Gender;
+const C_STAY = '#4c72b0', C_CHURN = '#c44e52', C_CI = 'rgba(30,41,59,.65)', C_REF = '#64748b';
+const SHORT_VAR = {CreditScore: 'Credit', NumOfProducts: 'Products', HasCrCard: 'Card',
+                   IsActiveMember: 'Active', EstimatedSalary: 'Salary'};
+const chartsAvailable = () => typeof window.Chart !== 'undefined';
+
+/* ============================== 1 · COLUMN STORE =========================== */
+const COL = {};
+(function buildColumns(){
+  const c = EDA.data.cols;
+  COL.customerId  = c.CustomerId;
+  COL.creditScore = Int16Array.from(c.CreditScore);
+  COL.geo         = Int8Array.from(c.Geography);
+  COL.gender      = Int8Array.from(c.Gender);
+  COL.age         = Int8Array.from(c.Age);
+  COL.tenure      = Int8Array.from(c.Tenure);
+  COL.balance     = Float64Array.from(c.Balance);
+  COL.products    = Int8Array.from(c.NumOfProducts);
+  COL.card        = Int8Array.from(c.HasCrCard);
+  COL.active      = Int8Array.from(c.IsActiveMember);
+  COL.salary      = Float64Array.from(c.EstimatedSalary);
+  COL.exited      = Int8Array.from(c.Exited);
+  COL.prodCode    = new Int8Array(NROW);
+  COL.ageBand     = new Int8Array(NROW);
+  COL.balBand     = new Int8Array(NROW);
+  const AE = S.drivers.AgeBand.edges;             // right-closed: edges[g] < age <= edges[g+1]
+  for (let i = 0; i < NROW; i++) {
+    COL.prodCode[i] = COL.products[i] - 1;
+    const a = COL.age[i];
+    let g = 0;
+    while (g < AE.length - 2 && a > AE[g + 1]) g++;
+    COL.ageBand[i] = g;
+    const b = COL.balance[i];
+    COL.balBand[i] = b === 0 ? 0 : b <= 50000 ? 1 : b <= 100000 ? 2 : b <= 150000 ? 3 : 4;
+  }
+})();
+
+/* ============================== 2 · UTILS ================================= */
+const fmtInt   = x => x.toLocaleString('en-US');
+const fmtPct   = (x, dp = 1) => x == null ? '–' : (100 * x).toFixed(dp) + '%';
+const fmtK     = v => v >= 1000 ? (v / 1000) + 'k' : String(v);
+const fmtMoney = v => '$' + Number(v).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const fmtMoney0 = v => '$' + Math.round(Number(v)).toLocaleString('en-US');
+const fmtNum   = v => Number.isInteger(v) ? fmtInt(v) : v.toLocaleString('en-US', {maximumFractionDigits: 2});
+function wilson(k, n, z = 1.959963984540054) {      // mirrors build_eda_site.py exactly
+  if (n === 0) return null;
+  const p = k / n, denom = 1 + z * z / n;
+  const center = (p + z * z / (2 * n)) / denom;
+  const half = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / denom;
+  return [Math.max(0, center - half), Math.min(1, center + half)];
+}
+function mix(c1, c2, t) {                           // c1/c2 = [r,g,b]
+  const r = Math.round(c1[0] + (c2[0] - c1[0]) * t),
+        g = Math.round(c1[1] + (c2[1] - c1[1]) * t),
+        b = Math.round(c1[2] + (c2[2] - c1[2]) * t);
+  return `rgb(${r},${g},${b})`;
+}
+const WHITE = [255, 255, 255], RED = [185, 28, 28], BLUE = [37, 99, 235];
+function rateColor(v) { return mix(WHITE, RED, Math.min(1, v / 0.6)); }
+function rateText(v)  { return Math.min(1, v / 0.6) > 0.55 ? '#fff' : '#334155'; }
+function corrColor(v) { return v < 0 ? mix(WHITE, BLUE, -v) : mix(WHITE, RED, v); }
+function corrText(v)  { return Math.abs(v) > 0.55 ? '#fff' : '#334155'; }
+function quantileSorted(a, q) {
+  if (!a.length) return null;
+  const pos = (a.length - 1) * q, lo = Math.floor(pos), hi = Math.ceil(pos);
+  return lo === hi ? a[lo] : a[lo] + (a[hi] - a[lo]) * (pos - lo);
+}
+function binLabels(edges, zeroBin, money) {
+  const out = zeroBin ? ['Zero'] : [];
+  for (let i = 0; i < edges.length - 1; i++)
+    out.push(money ? fmtK(edges[i]) + '–' + fmtK(edges[i + 1]) : edges[i] + '–' + edges[i + 1]);
+  return out;
+}
+
+/* ============================== 3 · STATE ================================= */
+function defaultState() {
+  return {
+    geo: new Set([0, 1, 2]), gender: new Set([0, 1]), products: new Set([1, 2, 3, 4]),
+    active: new Set([0, 1]), card: new Set([0, 1]),
+    ageMin: 18, ageMax: 92, balanceMode: 'all',
+  };
+}
+const state = Object.assign(defaultState(), {
+  univarFeature: 'Age', univarMode: 'count',
+  corrMethod: 'pearson', mxX: 'Geography', mxY: 'AgeBand', page: 0,
+});
+
+/* ============================== 4 · FILTER ENGINE ========================= */
+const mask = new Uint8Array(NROW).fill(1);
+let maskCount = NROW, maskChurn = META.overall.k;
+function computeMask() {
+  let n = 0, k = 0;
+  const sg = state.geo, se = state.gender, sp = state.products, sa = state.active,
+        sc = state.card, am = state.ageMin, ax = state.ageMax, bm = state.balanceMode;
+  for (let i = 0; i < NROW; i++) {
+    let ok = sg.has(COL.geo[i]) && se.has(COL.gender[i]) && sp.has(COL.products[i]) &&
+             sa.has(COL.active[i]) && sc.has(COL.card[i]);
+    if (ok) { const a = COL.age[i]; ok = a >= am && a <= ax; }
+    if (ok && bm !== 'all') ok = bm === 'zero' ? COL.balance[i] === 0 : COL.balance[i] > 0;
+    mask[i] = ok ? 1 : 0;
+    if (ok) { n++; k += COL.exited[i]; }
+  }
+  maskCount = n; maskChurn = k;
+}
+let rafPending = false;
+function scheduleRender() {
+  if (rafPending) return;
+  rafPending = true;
+  requestAnimationFrame(() => { rafPending = false; computeMask(); renderDynamic(); });
+}
+
+/* ============================== 5 · KERNELS =============================== */
+function aggGroup(codes, nGroups) {
+  const n = new Array(nGroups).fill(0), k = new Array(nGroups).fill(0);
+  for (let i = 0; i < NROW; i++) {
+    if (!mask[i]) continue;
+    const c = codes[i]; n[c]++; if (COL.exited[i]) k[c]++;
+  }
+  return {n, k};
+}
+function aggHist(values, edges, zeroBin) {
+  const nb = edges.length - 1 + (zeroBin ? 1 : 0);
+  const stay = new Array(nb).fill(0), churn = new Array(nb).fill(0);
+  const m = edges.length - 1;
+  for (let i = 0; i < NROW; i++) {
+    if (!mask[i]) continue;
+    const v = values[i];
+    let b;
+    if (zeroBin && v === 0) b = 0;
+    else {
+      let j = 0;
+      while (j < m - 1 && v > edges[j + 1]) j++;
+      b = j + (zeroBin ? 1 : 0);
+    }
+    if (COL.exited[i]) churn[b]++; else stay[b]++;
+  }
+  return {stay, churn};
+}
+function aggCross(rowCodes, colCodes, nr, nc) {
+  const n = [], k = [];
+  for (let r = 0; r < nr; r++) { n.push(new Array(nc).fill(0)); k.push(new Array(nc).fill(0)); }
+  for (let i = 0; i < NROW; i++) {
+    if (!mask[i]) continue;
+    const r = rowCodes[i], c = colCodes[i];
+    n[r][c]++; if (COL.exited[i]) k[r][c]++;
+  }
+  return {n, k};
+}
+function filteredSorted(values) {
+  const out = new Float64Array(maskCount);
+  let j = 0;
+  for (let i = 0; i < NROW; i++) if (mask[i]) out[j++] = values[i];
+  return out.sort();
+}
+function sampleScatter(xArr, yArr, cap) {
+  const step = Math.max(1, Math.ceil(maskCount / cap));
+  const stay = [], churn = [];
+  let seen = 0;
+  for (let i = 0; i < NROW; i++) {
+    if (!mask[i]) continue;
+    if (seen++ % step) continue;
+    (COL.exited[i] ? churn : stay).push({x: xArr[i], y: yArr[i]});
+  }
+  return {stay, churn, step};
+}
+
+/* ============================== 6 · DIMENSIONS ============================ */
+const DIMS = {
+  Geography:      {codes: COL.geo,      labels: GEO_LV,                 title: 'Geography'},
+  Gender:         {codes: COL.gender,   labels: GEN_LV,                 title: 'Gender'},
+  NumOfProducts:  {codes: COL.prodCode, labels: ['1', '2', '3', '4'],   title: 'Number of products'},
+  IsActiveMember: {codes: COL.active,   labels: ['Inactive', 'Active'], title: 'Active member'},
+  HasCrCard:      {codes: COL.card,     labels: ['No card', 'Has card'],title: 'Credit card'},
+  Tenure:         {codes: COL.tenure,   labels: S.drivers.Tenure.labels,title: 'Tenure (years)'},
+  AgeBand:        {codes: COL.ageBand,  labels: S.drivers.AgeBand.labels,    title: 'Age band'},
+  BalanceBand:    {codes: COL.balBand,  labels: S.drivers.BalanceBand.labels,title: 'Balance band'},
+};
+
+/* ============================== 7 · CHART REGISTRY ======================== */
+const charts = {};
+function upsertChart(id, factory) {
+  if (!chartsAvailable()) return null;
+  if (!charts[id]) charts[id] = new Chart(document.getElementById(id).getContext('2d'), factory());
+  return charts[id];
+}
+function setChartDefaults() {
+  if (!chartsAvailable()) return;
+  Chart.defaults.animation = false;
+  Chart.defaults.font.family = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif";
+  Chart.defaults.font.size = 11.5;
+  Chart.defaults.color = '#64748b';
+  Chart.defaults.borderColor = '#eef2f7';
+  Chart.defaults.plugins.legend.labels.usePointStyle = true;
+  Chart.defaults.plugins.legend.labels.boxHeight = 7;
+  Chart.defaults.plugins.tooltip.backgroundColor = '#16213e';
+  Chart.defaults.plugins.tooltip.padding = 9;
+  Chart.defaults.plugins.tooltip.cornerRadius = 7;
+}
+
+/* ============================== 8 · HEATMAP COMPONENT ===================== */
+const tipEl = document.getElementById('hm-tip');
+function showTip(html, ev) {
+  tipEl.innerHTML = html;
+  tipEl.style.display = 'block';
+  const pad = 14, w = tipEl.offsetWidth, h = tipEl.offsetHeight;
+  let x = ev.clientX + pad, y = ev.clientY + pad;
+  if (x + w > innerWidth - 8)  x = ev.clientX - w - pad;
+  if (y + h > innerHeight - 8) y = ev.clientY - h - pad;
+  tipEl.style.left = x + 'px'; tipEl.style.top = y + 'px';
+}
+function hideTip() { tipEl.style.display = 'none'; }
+
+const heatmaps = {};
+function heatmap(id) {
+  if (heatmaps[id]) return heatmaps[id];
+  const el = document.getElementById(id);
+  const hm = {el, shapeKey: '', cells: [],
+    rebuild(rows, cols) {
+      const key = rows.join('|') + '×' + cols.join('|');
+      if (key === hm.shapeKey) return;
+      hm.shapeKey = key;
+      el.innerHTML = '';
+      el.style.gridTemplateColumns = `max-content repeat(${cols.length}, minmax(46px,1fr))`;
+      el.appendChild(Object.assign(document.createElement('div'), {className: 'hm-corner'}));
+      cols.forEach(c => {
+        const d = document.createElement('div');
+        d.className = 'hm-collab'; d.textContent = c; el.appendChild(d);
+      });
+      hm.cells = [];
+      rows.forEach(r => {
+        const lab = document.createElement('div');
+        lab.className = 'hm-rowlab'; lab.textContent = r; el.appendChild(lab);
+        const rowCells = [];
+        cols.forEach(() => {
+          const cell = document.createElement('div');
+          cell.className = 'hm-cell';
+          cell.innerHTML = '<span class="v"></span><span class="s"></span>';
+          cell.addEventListener('mousemove', ev => cell._tip && showTip(cell._tip, ev));
+          cell.addEventListener('mouseleave', hideTip);
+          el.appendChild(cell); rowCells.push(cell);
+        });
+        hm.cells.push(rowCells);
+      });
+    },
+    updateRates(rows, cols, n, k, rowVar, colVar) {
+      hm.rebuild(rows, cols);
+      for (let r = 0; r < rows.length; r++) for (let c = 0; c < cols.length; c++) {
+        const cell = hm.cells[r][c], nn = n[r][c], kk = k[r][c];
+        const rate = nn ? kk / nn : null;
+        cell.querySelector('.v').textContent = rate == null ? '–' : fmtPct(rate, nn < 200 ? 0 : 1);
+        cell.querySelector('.s').textContent = 'n=' + fmtInt(nn);
+        cell.style.background = rate == null ? '#f1f5f9' : rateColor(rate);
+        cell.style.color = rate == null ? '#94a3b8' : rateText(rate);
+        cell.classList.toggle('lown', nn > 0 && nn < 20);
+        const ci = nn ? wilson(kk, nn) : null;
+        cell._tip = `<b>${rowVar}: ${rows[r]} · ${colVar}: ${cols[c]}</b><br>` +
+          (rate == null ? 'No customers in this cell'
+            : `Churn ${fmtPct(rate)} (${fmtInt(kk)} of ${fmtInt(nn)})<br>` +
+              `95% CI ${fmtPct(ci[0])} – ${fmtPct(ci[1])}` +
+              (nn < 20 ? '<br>⚠ small group — interpret with care' : ''));
+      }
+    },
+    updateCorr(vars, matrix) {
+      const short = vars.map(v => SHORT_VAR[v] || v);
+      hm.rebuild(short, short);
+      for (let r = 0; r < vars.length; r++) for (let c = 0; c < vars.length; c++) {
+        const cell = hm.cells[r][c], v = matrix[r][c];
+        cell.querySelector('.v').textContent = v.toFixed(2).replace('0.', '.').replace('-0.', '-.');
+        cell.querySelector('.s').textContent = '';
+        cell.style.background = corrColor(v);
+        cell.style.color = corrText(v);
+        cell._tip = `<b>${vars[r]} × ${vars[c]}</b><br>${state.corrMethod} r = ${v.toFixed(3)}`;
+      }
+    }};
+  heatmaps[id] = hm;
+  return hm;
+}
+
+/* ============================== 9 · FILTER BAR UI ========================= */
+function makeChips(containerId, items, key) {
+  const el = document.getElementById(containerId);
+  items.forEach(it => {
+    const b = document.createElement('button');
+    b.className = 'chip'; b.textContent = it.label;
+    b.setAttribute('aria-pressed', 'true');
+    b.addEventListener('click', () => {
+      const set = state[key];               // resolve live: Reset swaps the Set objects
+      const on = b.getAttribute('aria-pressed') === 'true';
+      b.setAttribute('aria-pressed', String(!on));
+      if (on) set.delete(it.value); else set.add(it.value);
+      state.page = 0; scheduleRender();
+    });
+    el.appendChild(b);
+  });
+}
+function syncChips() {
+  const groups = [['f-geo', state.geo, [0, 1, 2]], ['f-gender', state.gender, [0, 1]],
+    ['f-products', state.products, [1, 2, 3, 4]], ['f-active', state.active, [0, 1]],
+    ['f-card', state.card, [0, 1]]];
+  for (const [id, set, vals] of groups) {
+    [...document.getElementById(id).children].forEach((b, i) =>
+      b.setAttribute('aria-pressed', String(set.has(vals[i]))));
+  }
+  document.querySelectorAll('#f-balance button').forEach(b =>
+    b.setAttribute('aria-pressed', String(b.dataset.v === state.balanceMode)));
+  document.getElementById('age-min').value = state.ageMin;
+  document.getElementById('age-max').value = state.ageMax;
+  document.getElementById('age-label').textContent = state.ageMin + '–' + state.ageMax;
+}
+function initFilterBar() {
+  makeChips('f-geo', GEO_LV.map((l, i) => ({label: l, value: i})), 'geo');
+  makeChips('f-gender', GEN_LV.map((l, i) => ({label: l, value: i})), 'gender');
+  makeChips('f-products', [1, 2, 3, 4].map(v => ({label: String(v), value: v})), 'products');
+  makeChips('f-active', [{label: 'Inactive', value: 0}, {label: 'Active', value: 1}], 'active');
+  makeChips('f-card', [{label: 'No', value: 0}, {label: 'Yes', value: 1}], 'card');
+  document.querySelectorAll('#f-balance button').forEach(b =>
+    b.addEventListener('click', () => {
+      state.balanceMode = b.dataset.v;
+      document.querySelectorAll('#f-balance button').forEach(x =>
+        x.setAttribute('aria-pressed', String(x === b)));
+      state.page = 0; scheduleRender();
+    }));
+  const lo = document.getElementById('age-min'), hi = document.getElementById('age-max');
+  function onAge(which) {
+    let a = +lo.value, b = +hi.value;
+    if (a > b) { if (which === 'lo') { b = a; hi.value = b; } else { a = b; lo.value = a; } }
+    state.ageMin = a; state.ageMax = b;
+    document.getElementById('age-label').textContent = a + '–' + b;
+    state.page = 0; scheduleRender();
+  }
+  lo.addEventListener('input', () => onAge('lo'));
+  hi.addEventListener('input', () => onAge('hi'));
+  document.getElementById('btn-reset').addEventListener('click', () => {
+    Object.assign(state, defaultState());
+    state.page = 0; syncChips(); scheduleRender();
+  });
+}
+function describeFilters() {
+  const parts = [];
+  if (state.geo.size < 3) parts.push([...state.geo].map(i => GEO_LV[i]).join('/'));
+  if (state.gender.size < 2) parts.push([...state.gender].map(i => GEN_LV[i]).join('/'));
+  if (state.products.size < 4) parts.push([...state.products].sort().join('+') + ' product(s)');
+  if (state.active.size < 2) parts.push(state.active.has(1) ? 'active members' : 'inactive members');
+  if (state.card.size < 2) parts.push(state.card.has(1) ? 'card holders' : 'no credit card');
+  if (state.balanceMode !== 'all') parts.push(state.balanceMode === 'zero' ? 'zero balance' : 'positive balance');
+  if (state.ageMin > 18 || state.ageMax < 92) parts.push(`age ${state.ageMin}–${state.ageMax}`);
+  return parts.length ? parts.join(' · ') : 'all customers (no filters)';
+}
+
+/* ============================== 10 · RENDERERS ============================ */
+function renderKPIs() {
+  const nEl = document.getElementById('n-indicator');
+  nEl.classList.toggle('zero', maskCount === 0);
+  nEl.innerHTML = `<b>${fmtInt(maskCount)}</b> of ${fmtInt(NROW)} customers (${fmtPct(maskCount / NROW)})`;
+  document.getElementById('kpi-n').textContent = fmtInt(maskCount);
+  document.getElementById('kpi-n-sub').textContent = `of ${fmtInt(NROW)} (${fmtPct(maskCount / NROW)})`;
+  const rate = maskCount ? maskChurn / maskCount : null;
+  document.getElementById('kpi-rate').textContent = fmtPct(rate);
+  const ci = maskCount ? wilson(maskChurn, maskCount) : null;
+  document.getElementById('kpi-rate-sub').textContent =
+    ci ? `95% CI ${fmtPct(ci[0])} – ${fmtPct(ci[1])}` : 'no rows selected';
+  document.getElementById('kpi-churned').textContent = fmtInt(maskChurn);
+  document.getElementById('kpi-churned-sub').textContent =
+    maskCount ? `${fmtInt(maskCount - maskChurn)} stayed` : '';
+  document.getElementById('kpi-quality').textContent = '0 / 0';
+  document.getElementById('kpi-quality-sub').textContent = 'missing cells / duplicate rows';
+}
+
+function renderTarget() {
+  const stay = maskCount - maskChurn;
+  upsertChart('ch-target', () => ({
+    type: 'doughnut',
+    data: {labels: ['Stayed', 'Churned'], datasets: [{
+      data: [stay, maskChurn], backgroundColor: [C_STAY, C_CHURN],
+      borderColor: '#fff', borderWidth: 2}]},
+    options: {responsive: true, maintainAspectRatio: false, cutout: '64%',
+      plugins: {legend: {position: 'right'},
+        tooltip: {callbacks: {label: ctx => {
+          const tot = ctx.dataset.data[0] + ctx.dataset.data[1];
+          return `${ctx.label}: ${fmtInt(ctx.parsed)} (${fmtPct(tot ? ctx.parsed / tot : null)})`;
+        }}}}},
+  }));
+  if (charts['ch-target']) {
+    charts['ch-target'].data.datasets[0].data = [stay, maskChurn];
+    charts['ch-target'].update('none');
+  }
+  const rate = maskCount ? maskChurn / maskCount : null;
+  const rows = [
+    ['Customers in view', fmtInt(maskCount)],
+    ['Churned (Exited = 1)', fmtInt(maskChurn)],
+    ['Stayed (Exited = 0)', fmtInt(maskCount - maskChurn)],
+    ['Churn rate', fmtPct(rate)],
+    ['Class ratio (stay : churn)', maskChurn ? ((maskCount - maskChurn) / maskChurn).toFixed(1) + ' : 1' : '–'],
+    ['Full-dataset churn', fmtPct(META.overall.rate)],
+  ];
+  document.getElementById('target-stats').innerHTML =
+    rows.map(r => `<div class="row"><span>${r[0]}</span><span>${r[1]}</span></div>`).join('');
+}
+
+/* ---- univariate ---- */
+const UNI_FEATURES = [
+  {key: 'Age', col: 'age', kind: 'hist'},
+  {key: 'CreditScore', col: 'creditScore', kind: 'hist'},
+  {key: 'Balance', col: 'balance', kind: 'hist', money: true},
+  {key: 'EstimatedSalary', col: 'salary', kind: 'hist', money: true},
+  {key: 'Tenure', col: 'tenure', kind: 'dim', dim: 'Tenure'},
+  {key: 'NumOfProducts', col: 'products', kind: 'dim', dim: 'NumOfProducts'},
+  {key: 'Geography', kind: 'dim', dim: 'Geography'},
+  {key: 'Gender', kind: 'dim', dim: 'Gender'},
+  {key: 'HasCrCard', kind: 'dim', dim: 'HasCrCard'},
+  {key: 'IsActiveMember', kind: 'dim', dim: 'IsActiveMember'},
+];
+let uniLast = {labels: [], n: [], k: []};
+function renderUnivariate() {
+  const spec = UNI_FEATURES.find(f => f.key === state.univarFeature);
+  let labels, n, k;
+  if (spec.kind === 'hist') {
+    const b = S.bins[spec.key];
+    const {stay, churn} = aggHist(COL[spec.col], b.edges, !!b.zero_bin);
+    labels = binLabels(b.edges, !!b.zero_bin, !!spec.money);
+    n = stay.map((s, i) => s + churn[i]); k = churn;
+  } else {
+    const d = DIMS[spec.dim];
+    const g = aggGroup(d.codes, d.labels.length);
+    labels = d.labels; n = g.n; k = g.k;
+  }
+  uniLast = {labels, n, k};
+  const isRate = state.univarMode === 'rate';
+  const overall = maskCount ? maskChurn / maskCount : 0;
+  const ch = upsertChart('ch-univar', () => ({
+    type: 'bar',
+    data: {labels: [], datasets: [
+      {label: 'Stayed', data: [], backgroundColor: C_STAY + 'cc', borderRadius: 2, order: 3},
+      {label: 'Churned', data: [], backgroundColor: C_CHURN + 'cc', borderRadius: 2, order: 2},
+      {label: 'Overall churn (selection)', data: [], type: 'line', borderColor: C_REF,
+       borderDash: [6, 4], borderWidth: 1.5, pointRadius: 0, order: 1},
+    ]},
+    options: {responsive: true, maintainAspectRatio: false,
+      scales: {
+        x: {stacked: true, grid: {display: false},
+            ticks: {autoSkip: true, maxRotation: 45, minRotation: 0}},
+        y: {stacked: true, beginAtZero: true,
+            ticks: {callback: v => state.univarMode === 'rate' ? fmtPct(v, 0) : fmtInt(v)}},
+      },
+      plugins: {legend: {position: 'top'},
+        tooltip: {callbacks: {
+          label: ctx => {
+            const i = ctx.dataIndex;
+            if (state.univarMode === 'count')
+              return `${ctx.dataset.label}: ${fmtInt(ctx.parsed.y)}`;
+            if (ctx.dataset.type === 'line')
+              return `Selection overall: ${fmtPct(ctx.parsed.y)}`;
+            const ci = uniLast.n[i] ? wilson(uniLast.k[i], uniLast.n[i]) : null;
+            return [`Churn ${fmtPct(ctx.parsed.y)} (${fmtInt(uniLast.k[i])} of ${fmtInt(uniLast.n[i])})`,
+                    ci ? `95% CI ${fmtPct(ci[0])} – ${fmtPct(ci[1])}` : ''];
+          }}}},
+    },
+  }));
+  if (ch) {
+    ch.data.labels = labels;
+    if (isRate) {
+      ch.data.datasets[0].label = 'Churn rate';
+      ch.data.datasets[0].data = n.map((nn, i) => nn ? k[i] / nn : null);
+      ch.data.datasets[0].backgroundColor = C_CHURN + 'cc';
+      ch.data.datasets[1].data = [];
+      ch.data.datasets[2].data = labels.map(() => overall);
+    } else {
+      ch.data.datasets[0].label = 'Stayed';
+      ch.data.datasets[0].data = n.map((nn, i) => nn - k[i]);
+      ch.data.datasets[0].backgroundColor = C_STAY + 'cc';
+      ch.data.datasets[1].data = k.slice();
+      ch.data.datasets[2].data = [];
+    }
+    ch.options.scales.x.stacked = !isRate;
+    ch.options.scales.y.stacked = !isRate;
+    ch.update('none');
+  }
+  renderUnivarStats(spec, labels, n, k);
+}
+function renderUnivarStats(spec, labels, n, k) {
+  const el = document.getElementById('uni-stats');
+  document.getElementById('uni-stats-title').textContent = 'Summary — ' + spec.key;
+  if (spec.kind === 'hist') {
+    if (!maskCount) { el.innerHTML = '<div class="row"><span>No rows selected</span><span>–</span></div>'; return; }
+    const v = filteredSorted(COL[spec.col]);
+    const mean = v.reduce((a, b) => a + b, 0) / v.length;
+    let sq = 0; for (let i = 0; i < v.length; i++) { const d = v[i] - mean; sq += d * d; }
+    const sd = Math.sqrt(sq / (v.length > 1 ? v.length - 1 : 1));
+    const fm = spec.money ? fmtMoney : fmtNum;
+    const rows = [
+      ['n', fmtInt(v.length)], ['Mean', fm(mean)], ['Median', fm(quantileSorted(v, .5))],
+      ['Std dev', fm(sd)], ['Min', fm(v[0])], ['P25', fm(quantileSorted(v, .25))],
+      ['P75', fm(quantileSorted(v, .75))], ['Max', fm(v[v.length - 1])],
+    ];
+    if (spec.key === 'Balance') {
+      let z = 0; for (let i = 0; i < NROW; i++) if (mask[i] && COL.balance[i] === 0) z++;
+      rows.push(['Zero balances', `${fmtInt(z)} (${fmtPct(maskCount ? z / maskCount : null)})`]);
+    }
+    el.innerHTML = rows.map(r => `<div class="row"><span>${r[0]}</span><span>${r[1]}</span></div>`).join('');
+  } else {
+    el.innerHTML = labels.map((lb, i) =>
+      `<div class="row"><span>${lb}</span><span>${fmtInt(n[i])} · churn ${fmtPct(n[i] ? k[i] / n[i] : null)}</span></div>`
+    ).join('');
+  }
+}
+
+/* ---- drivers ---- */
+const DRIVER_DIMS = ['Geography', 'Gender', 'NumOfProducts', 'IsActiveMember',
+                     'HasCrCard', 'Tenure', 'AgeBand', 'BalanceBand'];
+const drvLast = {};
+function buildDriverBoxes() {
+  const grid = document.getElementById('drv-grid');
+  DRIVER_DIMS.forEach(dim => {
+    const d = document.createElement('div');
+    d.className = 'card drv-box dyn';
+    d.innerHTML = `<h3>Churn by <b>${DIMS[dim].title}</b></h3>
+      <div class="chart-box"><canvas id="drv-${dim}"></canvas>
+      <div class="chart-fallback">Needs Chart.js</div></div>`;
+    grid.appendChild(d);
+  });
+}
+function renderDrivers() {
+  const overall = maskCount ? maskChurn / maskCount : 0;
+  DRIVER_DIMS.forEach(dim => {
+    const d = DIMS[dim];
+    const {n, k} = aggGroup(d.codes, d.labels.length);
+    const rates = n.map((nn, i) => nn ? k[i] / nn : null);
+    const cis = n.map((nn, i) => nn ? wilson(k[i], nn) : null);
+    drvLast[dim] = {n, k, rates, cis};
+    const ch = upsertChart('drv-' + dim, () => ({
+      type: 'bar',
+      data: {labels: d.labels, datasets: [
+        {label: 'ref', type: 'line', data: [], borderColor: C_REF, borderDash: [5, 4],
+         borderWidth: 1.2, pointRadius: 0, order: 1},
+        {label: 'ci', data: [], backgroundColor: C_CI, grouped: false,
+         barPercentage: 0.14, borderRadius: 2, order: 2},
+        {label: 'rate', data: [], backgroundColor: C_CHURN + 'b8', borderRadius: 3,
+         barPercentage: 0.66, grouped: false, order: 3},
+      ]},
+      options: {responsive: true, maintainAspectRatio: false,
+        scales: {x: {grid: {display: false}, ticks: {autoSkip: false, maxRotation: 40, font: {size: 10}}},
+                 y: {beginAtZero: true, ticks: {callback: v => fmtPct(v, 0)}}},
+        plugins: {legend: {display: false},
+          tooltip: {filter: item => item.dataset.label === 'rate',
+            callbacks: {label: ctx => {
+              const i = ctx.dataIndex, L = drvLast[dim];
+              if (!L.n[i]) return 'No customers';
+              const lines = [`Churn ${fmtPct(L.rates[i])} (${fmtInt(L.k[i])} of ${fmtInt(L.n[i])})`,
+                             `95% CI ${fmtPct(L.cis[i][0])} – ${fmtPct(L.cis[i][1])}`];
+              if (L.n[i] < 20) lines.push('⚠ small group');
+              return lines;
+            }}}},
+      },
+    }));
+    if (ch) {
+      ch.data.datasets[0].data = d.labels.map(() => overall);
+      ch.data.datasets[1].data = cis.map(ci => ci ? [ci[0], ci[1]] : null);
+      ch.data.datasets[2].data = rates;
+      ch.update('none');
+    }
+  });
+}
+
+/* ---- association table (static) ---- */
+let assocSort = {key: 'effect', dir: -1};
+function renderAssocTable() {
+  const cols = [
+    {key: 'feature', label: 'Feature'},
+    {key: 'type', label: 'Type'},
+    {key: 'test', label: 'Test'},
+    {key: 'stat', label: 'Statistic', num: true},
+    {key: 'p', label: 'p-value', num: true},
+    {key: 'effect', label: 'Effect size', num: true},
+    {key: 'mi', label: 'MI (nats)', num: true},
+    {key: 'detail', label: 'Detail'},
+  ];
+  const rows = [...S.associations].sort((a, b) => {
+    const k = assocSort.key;
+    const av = k === 'effect' ? Math.abs(a.effect) : a[k], bv = k === 'effect' ? Math.abs(b.effect) : b[k];
+    return (av < bv ? -1 : av > bv ? 1 : 0) * assocSort.dir;
+  });
+  const thead = '<thead><tr>' + cols.map(c => {
+    const sortable = ['feature', 'stat', 'p', 'effect', 'mi'].includes(c.key);
+    const arrow = assocSort.key === c.key ? (assocSort.dir === 1 ? ' ▲' : ' ▼') : '';
+    return `<th${sortable ? ` class="sortable" data-key="${c.key}"` : ''}>${c.label}${arrow}</th>`;
+  }).join('') + '</tr></thead>';
+  const tbody = '<tbody>' + rows.map(r => {
+    const detail = r.type === 'numeric'
+      ? `churn mean ${fmtNum(r.mean_churn)} vs stay ${fmtNum(r.mean_stay)}`
+      : `dof = ${r.dof}`;
+    return `<tr><td><b>${r.feature}</b></td><td>${r.type}</td><td>${r.test}</td>
+      <td class="num">${fmtInt(r.stat)}</td><td class="num">${r.p_str}</td>
+      <td class="num">${r.effect_name} = ${r.effect.toFixed(3)}</td>
+      <td class="num">${r.mi.toFixed(4)}</td><td>${detail}</td></tr>`;
+  }).join('') + '</tbody>';
+  const tbl = document.getElementById('assoc-table');
+  tbl.innerHTML = thead + tbody;
+  tbl.querySelectorAll('th.sortable').forEach(th => th.addEventListener('click', () => {
+    const k = th.dataset.key;
+    if (assocSort.key === k) assocSort.dir *= -1; else assocSort = {key: k, dir: -1};
+    renderAssocTable();
+  }));
+}
+
+/* ---- correlations (static) ---- */
+function renderCorrelations() {
+  const m = S.correlations;
+  heatmap('hm-corr').updateCorr(m.vars, m[state.corrMethod]);
+  const wt = m.with_target, vals = wt[state.corrMethod];
+  const ch = upsertChart('ch-corrtarget', () => ({
+    type: 'bar',
+    data: {labels: wt.labels, datasets: [{data: [], borderRadius: 3,
+      backgroundColor: [], label: 'corr'}]},
+    options: {indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+      scales: {x: {min: -0.35, max: 0.35, ticks: {callback: v => v.toFixed(1)}},
+               y: {grid: {display: false}, ticks: {font: {size: 10.5}}}},
+      plugins: {legend: {display: false},
+        tooltip: {callbacks: {label: ctx =>
+          `${state.corrMethod} r with Exited: ${ctx.parsed.x.toFixed(3)}`}}}},
+  }));
+  if (ch) {
+    ch.data.datasets[0].data = vals;
+    ch.data.datasets[0].backgroundColor = vals.map(v => v >= 0 ? C_CHURN + 'b8' : C_STAY + 'b8');
+    ch.update('none');
+  }
+}
+
+/* ---- interactions ---- */
+function renderCurated() {
+  const specs = [
+    ['hm-age-active', 'AgeBand', 'IsActiveMember', 'Age band', 'Activity'],
+    ['hm-geo-gender', 'Geography', 'Gender', 'Geography', 'Gender'],
+    ['hm-products-geo', 'NumOfProducts', 'Geography', 'Products', 'Geography'],
+  ];
+  for (const [id, rdim, cdim, rname, cname] of specs) {
+    const R = DIMS[rdim], C = DIMS[cdim];
+    const {n, k} = aggCross(R.codes, C.codes, R.labels.length, C.labels.length);
+    heatmap(id).updateRates(R.labels, C.labels, n, k, rname, cname);
+  }
+}
+function renderMatrix() {
+  const R = DIMS[state.mxY], C = DIMS[state.mxX];
+  const {n, k} = aggCross(R.codes, C.codes, R.labels.length, C.labels.length);
+  heatmap('hm-matrix').updateRates(R.labels, C.labels, n, k, R.title, C.title);
+}
+function renderScatter() {
+  const {stay, churn, step} = sampleScatter(COL.age, COL.balance, 1500);
+  const ch = upsertChart('ch-scatter', () => ({
+    type: 'scatter',
+    data: {datasets: [
+      {label: 'Churned', data: [], parsing: false, pointRadius: 2.4,
+       backgroundColor: 'rgba(196,78,82,.6)'},
+      {label: 'Stayed', data: [], parsing: false, pointRadius: 2.2,
+       backgroundColor: 'rgba(76,114,176,.33)'},
+    ]},
+    options: {responsive: true, maintainAspectRatio: false, normalized: true,
+      scales: {x: {title: {display: true, text: 'Age'}, min: 15, max: 95},
+               y: {title: {display: true, text: 'Balance'},
+                   ticks: {callback: v => '$' + fmtK(v)}}},
+      plugins: {legend: {position: 'top'},
+        tooltip: {callbacks: {label: ctx =>
+          `${ctx.dataset.label}: age ${ctx.parsed.x}, ${fmtMoney(ctx.parsed.y)}`}}}},
+  }));
+  if (ch) {
+    ch.data.datasets[0].data = churn;
+    ch.data.datasets[1].data = stay;
+    ch.update('none');
+  }
+  document.getElementById('scatter-note').textContent =
+    (step > 1 ? `Showing every ${step}ᵗʰ matching customer (${fmtInt(stay.length + churn.length)} of ${fmtInt(maskCount)} points). `
+              : `Showing all ${fmtInt(stay.length + churn.length)} matching customers. `) +
+    'Note the churn-dense band at ages 45–65 and the zero-balance stripe.';
+}
+
+/* ---- segment ---- */
+function renderSegment() {
+  document.getElementById('seg-desc').innerHTML = 'Current segment: <b>' + describeFilters() + '</b>';
+  const rate = maskCount ? maskChurn / maskCount : null;
+  document.getElementById('seg-n').textContent = fmtInt(maskCount);
+  document.getElementById('seg-n-sub').textContent = fmtPct(maskCount / NROW) + ' of all customers';
+  document.getElementById('seg-rate').textContent = fmtPct(rate);
+  const ci = maskCount ? wilson(maskChurn, maskCount) : null;
+  document.getElementById('seg-rate-sub').textContent = ci ? `95% CI ${fmtPct(ci[0])} – ${fmtPct(ci[1])}` : '';
+  document.getElementById('seg-overall').textContent = fmtPct(META.overall.rate);
+  document.getElementById('seg-lift').textContent =
+    rate == null ? '–' : (rate / META.overall.rate).toFixed(2) + '×';
+  const ch = upsertChart('ch-segcmp', () => ({
+    type: 'bar',
+    data: {labels: ['This segment', 'All customers'], datasets: [{data: [],
+      backgroundColor: [C_CHURN + 'cc', '#94a3b8aa'], borderRadius: 4, barPercentage: .55}]},
+    options: {responsive: true, maintainAspectRatio: false,
+      scales: {y: {beginAtZero: true, ticks: {callback: v => fmtPct(v, 0)}},
+               x: {grid: {display: false}}},
+      plugins: {legend: {display: false},
+        tooltip: {callbacks: {label: ctx => 'Churn ' + fmtPct(ctx.parsed.y)}}}},
+  }));
+  if (ch) {
+    ch.data.datasets[0].data = [rate, META.overall.rate];
+    ch.update('none');
+  }
+  renderSampleTable();
+}
+const SAMPLE_COLS = ['CustomerId', 'Geo', 'Gender', 'Age', 'Tenure', 'Balance',
+                     'Prod', 'Card', 'Active', 'Salary', 'Score', 'Outcome'];
+function renderSampleTable() {
+  const pageSize = 50;
+  const maxPage = Math.max(0, Math.ceil(maskCount / pageSize) - 1);
+  if (state.page > maxPage) state.page = maxPage;
+  const start = state.page * pageSize;
+  const rows = [];
+  let seen = 0;
+  for (let i = 0; i < NROW && rows.length < pageSize; i++) {
+    if (!mask[i]) continue;
+    if (seen++ < start) continue;
+    rows.push(i);
+  }
+  const thead = '<thead><tr>' + SAMPLE_COLS.map(c => `<th>${c}</th>`).join('') + '</tr></thead>';
+  const tbody = '<tbody>' + rows.map(i => `<tr>
+    <td class="num">${COL.customerId[i]}</td><td>${GEO_LV[COL.geo[i]]}</td>
+    <td>${GEN_LV[COL.gender[i]]}</td><td class="num">${COL.age[i]}</td>
+    <td class="num">${COL.tenure[i]}</td><td class="num">${fmtMoney0(COL.balance[i])}</td>
+    <td class="num">${COL.products[i]}</td><td>${COL.card[i] ? 'Yes' : 'No'}</td>
+    <td>${COL.active[i] ? 'Yes' : 'No'}</td><td class="num">${fmtMoney0(COL.salary[i])}</td>
+    <td class="num">${COL.creditScore[i]}</td>
+    <td>${COL.exited[i] ? '<span class="pill churn">churned</span>' : '<span class="pill stay">stayed</span>'}</td>
+  </tr>`).join('') + '</tbody>';
+  document.getElementById('sample-table').innerHTML = thead + tbody;
+  const end = Math.min(start + rows.length, maskCount);
+  document.getElementById('pg-label').textContent =
+    maskCount ? `Showing ${fmtInt(start + 1)}–${fmtInt(end)} of ${fmtInt(maskCount)}` : 'No matching customers';
+  document.getElementById('pg-prev').disabled = state.page === 0;
+  document.getElementById('pg-next').disabled = state.page >= maxPage;
+}
+
+/* ---- static sections ---- */
+function renderFindings() {
+  document.getElementById('findings-grid').innerHTML = S.findings.map(f => `
+    <div class="finding"><span class="fnum">#${f.id}</span>
+      <span class="fbig">${f.big}</span>
+      <span class="ftitle">${f.title}</span>
+      <span class="fbody">${f.body}</span>
+      <a href="${f.anchor}">See the evidence ↓</a></div>`).join('');
+}
+function sparkHtml(spark) {
+  const mx = Math.max(...spark.counts, 1);
+  return '<div class="spark">' + spark.counts.map((c, i) =>
+    `<i style="height:${Math.max(3, Math.round(c / mx * 100))}%"
+        class="${spark.zero_bin && i === 0 ? 'zb' : ''}" title="${fmtInt(c)}"></i>`).join('') + '</div>';
+}
+function levelsHtml(levels) {
+  const mx = Math.max(...levels.map(l => l.n), 1);
+  if (levels.length > 6)              // e.g. Tenure: keep the row compact
+    return '<div class="spark">' + levels.map(l =>
+      `<i style="height:${Math.max(3, Math.round(l.n / mx * 100))}%" title="${l.v}: ${fmtInt(l.n)}"></i>`
+    ).join('') + '</div>';
+  return '<div class="lvlbars">' + levels.map(l =>
+    `<div class="lvlbar"><i style="width:${Math.max(3, Math.round(l.n / mx * 78))}px"></i>
+     <span>${l.v} · ${fmtInt(l.n)}</span></div>`).join('') + '</div>';
+}
+function renderDictionary() {
+  const head = '<thead><tr><th>Column</th><th>Type</th><th>Unique</th><th>Summary</th>' +
+               '<th>Distribution</th><th>Notes</th></tr></thead>';
+  const body = '<tbody>' + S.dictionary.map(d => {
+    const role = `<span class="role-chip role-${d.role}">${d.role}</span>`;
+    let summary = '';
+    if (d.role === 'identifier') summary = d.reason;
+    else if (d.levels && d.dtype === 'categorical')
+      summary = d.levels.map(l => l.v).join(' / ');
+    else if (d.min != null)
+      summary = `${fmtNum(d.min)} – ${fmtNum(d.max)} · mean ${fmtNum(d.mean)} · median ${fmtNum(d.median)}`;
+    const dist = d.spark ? sparkHtml(d.spark) : d.levels ? levelsHtml(d.levels) : '<span style="color:var(--faint)">—</span>';
+    return `<tr><td><b>${d.name}</b>${role}</td><td>${d.dtype}</td>
+      <td class="num">${fmtInt(d.unique)}</td><td>${summary}</td><td>${dist}</td>
+      <td style="max-width:260px;color:var(--muted)">${d.note || d.desc}</td></tr>`;
+  }).join('') + '</tbody>';
+  document.getElementById('dict-table').innerHTML = head + body;
+  document.getElementById('quality-callouts').innerHTML = `
+    <div class="callout ok"><b>✓ Structurally clean</b>
+      0 missing cells, 0 duplicate rows, all 10,000 CustomerIds unique. No imputation needed.</div>
+    <div class="callout"><b>⚠ Zero-balance cluster</b>
+      36.2% of customers have a balance of exactly $0.00 — and none of them are German
+      (48% of French/Spanish accounts vs 0% of German). Treat Balance = 0 as its own category,
+      not a small number.</div>
+    <div class="callout"><b>⚠ Class imbalance &amp; leakage hygiene</b>
+      The 20.4% positive class warrants stratified splits and PR-AUC alongside ROC-AUC.
+      RowNumber, CustomerId and Surname are identifiers — excluded from all analysis here.</div>`;
+}
+function renderModel() {
+  const m = S.model;
+  if (!m.available) {
+    document.getElementById('model').style.display = 'none';
+    return;
+  }
+  document.getElementById('model-cap').textContent =
+    m.metric + ' — source: ' + m.source + '. Full dataset; not affected by filters.';
+  const ch = upsertChart('ch-model', () => ({
+    type: 'bar',
+    data: {labels: m.rows.map(r => r.feature), datasets: [{data: m.rows.map(r => r.f1_drop),
+      backgroundColor: m.rows.map((_, i) => i < 2 ? C_CHURN + 'cc' : '#94a3b8aa'),
+      borderRadius: 3, label: 'F1 drop'}]},
+    options: {indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+      scales: {x: {beginAtZero: true, title: {display: true, text: 'F1 drop when permuted'}},
+               y: {grid: {display: false}, ticks: {font: {size: 10.5}}}},
+      plugins: {legend: {display: false},
+        tooltip: {callbacks: {label: ctx => 'F1 drop: ' + ctx.parsed.x.toFixed(4)}}}},
+  }));
+  if (ch) ch.update('none');
+}
+function renderHero() {
+  const chips = [
+    `${fmtInt(META.n_rows)} customers`, `${META.n_cols_source} columns`,
+    `${fmtPct(META.overall.rate)} churn`, `${META.missing_cells} missing · ${META.duplicate_rows} duplicates`,
+    `3 countries`, `built ${META.built_utc.slice(0, 10)}`,
+  ];
+  document.getElementById('hero-chips').innerHTML =
+    chips.map(c => `<span class="chip-meta">${c}</span>`).join('');
+}
+function renderFooter() {
+  document.getElementById('ft-source').textContent = META.source_path;
+  document.getElementById('ft-sha').textContent = META.sha256;
+  document.getElementById('ft-built').textContent = META.built_utc;
+  document.getElementById('ft-cjs').textContent = META.chartjs;
+}
+
+/* ============================== 11 · ORCHESTRATION ======================== */
+function renderDynamic() {
+  renderKPIs();
+  const empty = maskCount === 0;
+  document.getElementById('empty-banner').classList.toggle('show', empty);
+  document.querySelectorAll('.dyn').forEach(el => el.classList.toggle('stale', empty));
+  if (empty) return;
+  renderTarget();
+  renderUnivariate();
+  renderDrivers();
+  renderCurated();
+  renderMatrix();
+  renderScatter();
+  renderSegment();
+}
+function initSectionControls() {
+  const sel = document.getElementById('uni-feature');
+  const groups = {Numeric: UNI_FEATURES.filter(f => f.kind === 'hist' || f.dim === 'Tenure' || f.dim === 'NumOfProducts'),
+                  Categorical: UNI_FEATURES.filter(f => ['Geography', 'Gender', 'HasCrCard', 'IsActiveMember'].includes(f.key))};
+  for (const [g, feats] of Object.entries(groups)) {
+    const og = document.createElement('optgroup'); og.label = g;
+    feats.forEach(f => {
+      const o = document.createElement('option'); o.value = f.key; o.textContent = f.key;
+      og.appendChild(o);
+    });
+    sel.appendChild(og);
+  }
+  sel.value = state.univarFeature;
+  sel.addEventListener('change', () => { state.univarFeature = sel.value; renderUnivariate(); });
+  document.querySelectorAll('#uni-mode button').forEach(b => b.addEventListener('click', () => {
+    state.univarMode = b.dataset.v;
+    document.querySelectorAll('#uni-mode button').forEach(x =>
+      x.setAttribute('aria-pressed', String(x === b)));
+    renderUnivariate();
+  }));
+  document.querySelectorAll('#corr-method button').forEach(b => b.addEventListener('click', () => {
+    state.corrMethod = b.dataset.v;
+    document.querySelectorAll('#corr-method button').forEach(x =>
+      x.setAttribute('aria-pressed', String(x === b)));
+    renderCorrelations();
+  }));
+  const mxX = document.getElementById('mx-x'), mxY = document.getElementById('mx-y');
+  Object.keys(DIMS).forEach(k => {
+    mxX.appendChild(new Option(DIMS[k].title, k));
+    mxY.appendChild(new Option(DIMS[k].title, k));
+  });
+  mxX.value = state.mxX; mxY.value = state.mxY;
+  mxX.addEventListener('change', () => { state.mxX = mxX.value; renderMatrix(); });
+  mxY.addEventListener('change', () => { state.mxY = mxY.value; renderMatrix(); });
+  document.getElementById('pg-prev').addEventListener('click', () => {
+    if (state.page > 0) { state.page--; renderSampleTable(); }
+  });
+  document.getElementById('pg-next').addEventListener('click', () => {
+    state.page++; renderSampleTable();
+  });
+}
+function initScrollSpy() {
+  const links = [...document.querySelectorAll('#topnav a')];
+  const map = new Map(links.map(a => [a.getAttribute('href').slice(1), a]));
+  const obs = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        links.forEach(a => a.classList.remove('active'));
+        const a = map.get(e.target.id);
+        if (a) a.classList.add('active');
+      }
+    });
+  }, {rootMargin: '-30% 0px -60% 0px'});
+  document.querySelectorAll('main section').forEach(s => obs.observe(s));
+}
+
+/* ============================== 12 · SELF TEST ============================ */
+function selfTest() {
+  const problems = [];
+  const TOL = 1e-4;          // payload rates are rounded to 4 dp
+  for (const dim of DRIVER_DIMS) {
+    const ref = S.drivers[dim], d = DIMS[dim];
+    const {n, k} = aggGroup(d.codes, d.labels.length);
+    for (let i = 0; i < ref.labels.length; i++) {
+      if (n[i] !== ref.n[i] || k[i] !== ref.k[i])
+        problems.push(`${dim}[${ref.labels[i]}] n/k mismatch: js ${n[i]}/${k[i]} vs py ${ref.n[i]}/${ref.k[i]}`);
+      if (ref.n[i]) {
+        const ci = wilson(ref.k[i], ref.n[i]);
+        if (Math.abs(ci[0] - ref.lo[i]) > TOL || Math.abs(ci[1] - ref.hi[i]) > TOL)
+          problems.push(`${dim}[${ref.labels[i]}] wilson mismatch`);
+      }
+    }
+  }
+  let total = 0; for (let i = 0; i < NROW; i++) total += mask[i];
+  if (total !== META.n_rows) problems.push(`mask init ${total} != ${META.n_rows}`);
+  if (problems.length) console.error('[EDA selfTest] FAILED', problems);
+  else console.log('[EDA selfTest] OK — JS kernels match the Python payload for all 8 driver dimensions');
+  return problems;
+}
+
+/* ============================== 13 · BOOT ================================= */
+function boot() {
+  if (!chartsAvailable()) document.body.classList.add('no-charts');
+  setChartDefaults();
+  renderHero();
+  renderFooter();
+  renderFindings();
+  renderDictionary();
+  renderAssocTable();
+  renderCorrelations();
+  renderModel();
+  buildDriverBoxes();
+  initFilterBar();
+  initSectionControls();
+  initScrollSpy();
+  computeMask();
+  renderDynamic();
+  window.__eda = {
+    state, charts, selfTest,
+    get maskCount() { return maskCount; },
+    get maskChurn() { return maskChurn; },
+    rerender: scheduleRender,
+    forceRender() { computeMask(); renderDynamic(); },   // synchronous, for scripted tests
+    version: META.built_utc,
+  };
+  selfTest();
+}
+document.addEventListener('DOMContentLoaded', boot);
+</script>
+</body>
+</html>
